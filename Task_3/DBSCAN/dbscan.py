@@ -1,50 +1,77 @@
-"""3. Pasirinktas DBSCAN variantas kiekvienoje erdvėje: matai, klasterių profiliai, vizualizacija."""
-import matplotlib.pyplot as plt
+import sys
+from pathlib import Path
+
 import pandas as pd
+from sklearn.cluster import DBSCAN
 
-from bendra import (ERDVES, ERDVIU_PAVADINIMAI, PASIRINKTI, dbscan_kelio, ikelti, matai, normuoti,
-                    rez_katalogas, visos_erdves)
+sys.path.append(str(Path(__file__).resolve().parents[1]))  # Task_3/: bendri moduliai
+from kelio_metodas import kelio_eps
+from matai import isoriniai, vidiniai
 
-X, kodai, klases = ikelti()
-erdves = visos_erdves(X)
-PROJEKCIJOS = {"PCA 2D": erdves["pca2"], "UMAP 2D": erdves["umap2"]}
+TRIUKSMAS = -1
+
+# Pasirinktas min_samples kiekvienoje erdvėje; eps – kelio eps
+PASIRINKTAS_MIN_SAMPLES = {
+    "originali": 10,
+    "pca5": 10,
+    "pca2": 10,
+    "umap5": 25,
+    "umap2": 25,
+}
 
 
-def piesti(ax, Z, grupes, pavadinimas, asiu_vardas):
-    for g in sorted(set(grupes)):
-        m = grupes == g
-        ax.scatter(Z[m, 0], Z[m, 1], s=8, alpha=0.7, label=g,
-                   c="lightgrey" if g == "triukšmas" else None)
-    ax.set(title=pavadinimas, xlabel=f"{asiu_vardas} 1", ylabel=f"{asiu_vardas} 2")
-    ax.legend(markerscale=2, fontsize=8)
+# ---------------------------------------------------------------- DBSCAN
+
+def dbscan_kelio(X, min_samples, eps_daugiklis=1.0):
+    eps = kelio_eps(X, min_samples).eps * eps_daugiklis
+    klasteriu_zymes = DBSCAN(eps=eps, min_samples=min_samples).fit_predict(X)
+    return klasteriu_zymes, eps
 
 
-for erdve in ERDVES:
-    Xv, rez = erdves[erdve], rez_katalogas(erdve)
-    ms = PASIRINKTI[erdve][0]
-    zymes, eps = dbscan_kelio(Xv, *PASIRINKTI[erdve])
-    pavad = f"{ERDVIU_PAVADINIMAI[erdve]}: DBSCAN eps={eps:.3f}, min_samples={ms}"
+# DBSCAN su erdvei pasirinktu min_samples ir kelio eps
+def pasirinktas_dbscan(X, erdve):
+    ms = PASIRINKTAS_MIN_SAMPLES[erdve]
+    klasteriu_zymes, eps = dbscan_kelio(X, ms)
+    return klasteriu_zymes, eps, ms
 
-    print(f"\n{'=' * 70}\n{pavad}")
-    print(pd.Series(matai(Xv, zymes, kodai)).round(3).to_string())
 
-    kryz = pd.crosstab(pd.Series(zymes, name="klasteris"), pd.Series(klases[kodai], name="klasė"))
-    kryz.to_csv(f"{rez}/klasteriai_vs_klases.csv")
-    print("\nKlasteriai vs tikrosios klasės:\n", kryz)
+# ---------------------------------------------------------------- matai
 
-    profilis = normuoti(X).groupby(zymes).median().T
-    profilis.to_csv(f"{rez}/klasteriu_profiliai.csv")
-    X.groupby(zymes).agg(["median", "mean", "std"]).T.to_csv(
-        f"{rez}/klasteriu_statistikos_originalios.csv")
-    print("\nKlasterių medianos (originalūs vienetai):\n",
-          X.groupby(zymes).median().T.round(3).to_string())
+def klasteriai(klasteriu_zymes):
+    return sorted(set(klasteriu_zymes) - {TRIUKSMAS})
 
-    grupes = pd.Series(zymes).map(lambda k: "triukšmas" if k == -1 else f"klasteris {k}").values
-    _, asys = plt.subplots(2, 2, figsize=(12, 10))
-    for eil, (proj, Z) in zip(asys, PROJEKCIJOS.items()):
-        piesti(eil[0], Z, grupes, f"DBSCAN klasteriai ({proj})", proj.split()[0])
-        piesti(eil[1], Z, klases[kodai], f"Tikrosios klasės ({proj})", proj.split()[0])
-    plt.suptitle(pavad)
-    plt.tight_layout()
-    plt.savefig(f"{rez}/dbscan_projekcijos.png", dpi=150)
-    plt.close()
+
+def triuksmo_dalis(klasteriu_zymes):
+    return 100 * (klasteriu_zymes == TRIUKSMAS).mean()
+
+
+def dbscan_vidiniai(X, klasteriu_zymes):
+    triuksmas = klasteriu_zymes == TRIUKSMAS
+    X_be_triuksmo, klasteriu_zymes_be_triuksmo = X[~triuksmas], klasteriu_zymes[~triuksmas]
+    return {"klasteriai": len(set(klasteriu_zymes_be_triuksmo)),
+            "triukšmas": int(triuksmas.sum()),
+            "triukšmas %": triuksmo_dalis(klasteriu_zymes),
+            **vidiniai(X_be_triuksmo, klasteriu_zymes_be_triuksmo)}
+
+
+# Išoriniai matai skaičiuojami visiems taškams: triukšmas lyginamas kaip atskira grupė
+def dbscan_matai(X, klasteriu_zymes, klasiu_zymes):
+    return {**dbscan_vidiniai(X, klasteriu_zymes), **isoriniai(klasiu_zymes, klasteriu_zymes)}
+
+
+# ---------------------------------------------------------------- pavadinimai
+
+def parametru_tekstas(eps, min_samples):
+    return f"eps={eps:.3f}, min_samples={min_samples}"
+
+
+def varianto_pavadinimas(min_samples, eps_daugiklis=1.0):
+    return f"ms={min_samples}, eps={eps_daugiklis}×kelio"
+
+
+# Klasterių žymės lentelėms: triukšmas (−1) pavadinamas žodžiu ir rodomas paskutinis
+def zymiu_pavadinimai(klasteriu_zymes, name="klasteris"):
+    zymes = pd.Series(klasteriu_zymes, name=name)
+    tvarka = sorted(set(zymes), key=lambda k: (k == TRIUKSMAS, k))
+    vardai = ["Triukšmas" if k == TRIUKSMAS else str(k) for k in tvarka]
+    return pd.Categorical(zymes.map(dict(zip(tvarka, vardai))), categories=vardai, ordered=True)
