@@ -1,4 +1,3 @@
-"""kNN klasifikatorius."""
 import sys
 from pathlib import Path
 
@@ -22,5 +21,5 @@ if __name__ == "__main__":
     pipeline = pr.sukurti_pipeline(KNeighborsClassifier(), normavimas=RobustScaler())
     paieska, _ = pr.tirti(pipeline, TINKLELIS, PAVADINIMAS)
     grafikai.parametro_itaka(paieska.cv_results_, K, pr.PAGRINDINE_METRIKA,
-                             pr.REZULTATAI / PAVADINIMAS / "k_itaka.png",
+                             pr.rezultatai(PAVADINIMAS) / pr.MOKYMAS / "k_itaka.png",
                              pasirinktas=paieska.best_params_[K])

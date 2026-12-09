@@ -7,13 +7,13 @@ import pandas as pd
 from sklearn.metrics import classification_report
 
 
-def cv_pradiniai(rezultatai, metrikos, failas):
+def cv_pradiniai_param(rezultatai, metrikos, failas):
    pd.DataFrame(
       {m: [f"{rezultatai[f'test_{m}'].mean():.4f} ± {rezultatai[f'test_{m}'].std():.4f}"] for m in metrikos}
    ).to_csv(failas, index=False)
 
 
-def cv_rezultatai(cv_results, metrikos, pagrindine, failas):
+def cv_visi_param(cv_results, metrikos, pagrindine, failas):
    r = pd.DataFrame(cv_results)
    r["params"] = r["params"].apply(lambda d: json.dumps(d, default=str))
    stulpeliai = (
@@ -58,7 +58,6 @@ def suvestine(eilute, failas):
 
 def grupes_palyginimas(rezultatai_katalogas):
    katalogas = Path(rezultatai_katalogas)
-   lentele = pd.concat(map(pd.read_csv, sorted(katalogas.glob("*/suvestine.csv"))))
-   lentele = lentele.sort_values("macro_F1", ascending=False)
+   lentele = pd.concat(map(pd.read_csv, sorted(katalogas.glob("*/res/suvestine.csv"))))
    lentele.to_csv(katalogas / "grupes_palyginimas.csv", index=False, float_format="%.4f")
    return lentele

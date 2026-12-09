@@ -24,13 +24,19 @@ from sklearn.pipeline import Pipeline
 KATALOGAS = Path(__file__).resolve().parent
 FAILAS = KATALOGAS.parent / "Task_3" / "pradiniai_duomenys" / "steel_plates_full.csv"
 PADALIJIMO_FAILAS = KATALOGAS / "duomenys" / "padalijimas.csv"
-REZULTATAI = KATALOGAS / "res"
+MOKYMAS, TESTAVIMAS = "mokymas", "testavimas"
+
 
 RANDOM_STATE = 42
 KLASES = ["Bumps", "K_Scatch", "Z_Scratch"]
 NEREIKALINGI = ["TypeOfSteel_A300", "TypeOfSteel_A400"]
 PAGRINDINE_METRIKA = "f1_macro"
 CV_METRIKOS = ["f1_macro", "balanced_accuracy", "accuracy"]
+
+
+def rezultatai(pavadinimas):
+   """Metodo rezultatų katalogas, pvz. kNN/res."""
+   return KATALOGAS / pavadinimas / "res"
 
 
 def ikelti():
@@ -115,21 +121,20 @@ def sukurti_pipeline(klasifikatorius, normavimas):
 
 def tirti(pipeline, tinklelis, pavadinimas, n_jobs=-1):
    X_mok, _, y_mok, _, cv = aibes()
-   kelias = REZULTATAI / pavadinimas
+   kelias = rezultatai(pavadinimas) / MOKYMAS
    kelias.mkdir(parents=True, exist_ok=True)
 
    pradiniai = cross_validate(pipeline, X_mok, y_mok, cv=cv, scoring=CV_METRIKOS)
-   lenteles.cv_pradiniai(pradiniai, CV_METRIKOS, kelias / "cv_pradiniai.csv")
+   lenteles.cv_pradiniai_param(pradiniai, CV_METRIKOS, kelias / "cv_pradiniai_param.csv")
 
    paieska = GridSearchCV(
       pipeline, tinklelis, scoring=CV_METRIKOS, refit=PAGRINDINE_METRIKA, cv=cv, n_jobs=n_jobs, return_train_score=True
    ).fit(X_mok, y_mok)
-   lenteles.cv_rezultatai(paieska.cv_results_, CV_METRIKOS, PAGRINDINE_METRIKA, kelias / "cv_rezultatai.csv")
+   lenteles.cv_visi_param(paieska.cv_results_, CV_METRIKOS, PAGRINDINE_METRIKA, kelias / "cv_visi_param.csv")
 
    suvestine = ivertinti_testa(paieska, pavadinimas)
    print(f"\n=== {pavadinimas} ===")
    print(f"CV (pradiniai): macro-F1 = {pradiniai['test_f1_macro'].mean():.4f} ± {pradiniai['test_f1_macro'].std():.4f}")
-   print(f"Pašalinti požymiai: {paieska.best_estimator_['koreliuoti'].pasalinti_}")
    print(f"CV (parinkti):  macro-F1 = {suvestine['CV_macro_F1']}  {paieska.best_params_}")
    print(
       f"Testas: macro-F1 = {suvestine['macro_F1']:.4f}, balanced acc = "
@@ -141,7 +146,8 @@ def tirti(pipeline, tinklelis, pavadinimas, n_jobs=-1):
 
 def ivertinti_testa(paieska, pavadinimas):
    _, X_test, _, y_test, _ = aibes()
-   modelis, kelias, klases = paieska.best_estimator_, REZULTATAI / pavadinimas, list(paieska.classes_)
+   modelis, kelias, klases = paieska.best_estimator_, rezultatai(pavadinimas) / TESTAVIMAS, list(paieska.classes_)
+   kelias.mkdir(parents=True, exist_ok=True)
 
    pradzia = time.perf_counter()
    y_pred = modelis.predict(X_test)
@@ -186,17 +192,16 @@ def ivertinti_testa(paieska, pavadinimas):
       "balanced_accuracy": balanced_accuracy_score(y_test, y_pred),
       "macro_ROC_AUC": np.mean([c["ROC-AUC"] for c in kreives.values()]),
       "macro_PR_AUC": np.mean([c["PR-AUC"] for c in kreives.values()]),
-      "pasalinti_pozymiai": json.dumps(modelis["koreliuoti"].pasalinti_),
       "klaidu_sk": int((y_test != y_pred).sum()),
       "mokymo_laikas_s": paieska.cv_results_["mean_fit_time"][i],
       "prognozes_laikas_s": prognozes_laikas,
    }
-   lenteles.suvestine(suvestine, kelias / "suvestine.csv")
+   lenteles.suvestine(suvestine, kelias.parent / "suvestine.csv")
    return suvestine
 
 
 def grupes_palyginimas():
-   return lenteles.grupes_palyginimas(REZULTATAI)
+   return lenteles.grupes_palyginimas(KATALOGAS)
 
 
 if __name__ == "__main__":
@@ -210,3 +215,8 @@ if __name__ == "__main__":
    )
    p = padalijimas(X, y)
    print(pd.crosstab([p["aibe"], p["cv_dalis"]], y))
+   # Vienodi visiems metodams: fiksuotas slenkstis, ta pati mokymo aibė
+   X_mok = X[p["aibe"] == "mokymas"]
+   koreliuoti = KoreliuotuSalinimas().fit(X_mok)
+   print(f"Pašalinti koreliuoti požymiai (|rho| >= {koreliuoti.slenkstis}, mokymo aibė): "
+         f"{len(koreliuoti.pasalinti_)}: {koreliuoti.pasalinti_}")
