@@ -1,0 +1,2 @@
+klasifikatorius,parametrai,CV_macro_F1,accuracy,macro_F1,balanced_accuracy,macro_ROC_AUC,macro_PR_AUC,klaidu_sk,mokymo_laikas_s,prognozes_laikas_s
+kNN,"{""klasifikatorius__n_neighbors"": 1, ""klasifikatorius__p"": 2, ""klasifikatorius__weights"": ""uniform""}",0.9477 ± 0.0170,0.9594,0.9498,0.9436,0.9611,0.9573,8,0.0179,0.0017
