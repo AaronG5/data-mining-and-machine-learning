@@ -10,9 +10,10 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 import grafikai
 import protokolas as pr
 
-PAVADINIMAS = "svm"
+PAVADINIMAS = "SVM"
 C = "klasifikatorius__C"
 
+# Default: kernel="rbf"; C=1.0; gamma="scale"
 TINKLELIS = {
    C: [0.01, 0.1, 1, 10, 100, 1000, 10000, 100000],
    "klasifikatorius__gamma": ["scale", 0.001, 0.01, 0.1, 1],
