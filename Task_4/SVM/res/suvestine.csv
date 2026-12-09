@@ -1,0 +1,2 @@
+klasifikatorius,parametrai,CV_macro_F1,accuracy,macro_F1,balanced_accuracy,macro_ROC_AUC,macro_PR_AUC,klaidu_sk,mokymo_laikas_s,prognozes_laikas_s
+svm,"{""klasifikatorius__C"": 1000, ""klasifikatorius__gamma"": ""scale""}",0.9462 ± 0.0256,0.9645,0.9566,0.9523,0.9839,0.9452,7,0.0139,0.0023
