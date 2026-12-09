@@ -1,0 +1,146 @@
+"""Bendras protokolas."""
+import json
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from sklearn.metrics import (accuracy_score, auc, balanced_accuracy_score, confusion_matrix,
+                             f1_score, precision_recall_curve, roc_curve)
+from sklearn.model_selection import (GridSearchCV, PredefinedSplit, StratifiedKFold,
+                                     cross_validate, train_test_split)
+from sklearn.pipeline import Pipeline
+
+import grafikai
+import lenteles
+
+KATALOGAS = Path(__file__).resolve().parent
+FAILAS = KATALOGAS.parent / "Task_3" / "pradiniai_duomenys" / "steel_plates_full.csv"
+PADALIJIMO_FAILAS = KATALOGAS / "duomenys" / "padalijimas.csv"
+REZULTATAI = KATALOGAS / "res"
+
+RANDOM_STATE = 42
+KLASES = ["Bumps", "K_Scatch", "Z_Scratch"]
+NEREIKALINGI = ["TypeOfSteel_A300", "TypeOfSteel_A400"]
+PAGRINDINE_METRIKA = "f1_macro"
+CV_METRIKOS = ["f1_macro", "balanced_accuracy", "accuracy"]
+
+
+def ikelti():
+    df = pd.read_csv(FAILAS).rename_axis("ID")
+    df = df[df["class"].isin(KLASES)].drop(columns=NEREIKALINGI)
+    return df.drop(columns="class"), df["class"]
+
+
+def padalijimas(X, y):
+    if PADALIJIMO_FAILAS.exists():
+        return pd.read_csv(PADALIJIMO_FAILAS, index_col="ID").loc[X.index]
+    mok, _ = train_test_split(X.index, test_size=0.2, stratify=y, random_state=RANDOM_STATE)
+    p = pd.DataFrame({"aibe": "testas", "cv_dalis": -1}, index=X.index)
+    p.loc[mok, "aibe"] = "mokymas"
+    skv = StratifiedKFold(5, shuffle=True, random_state=RANDOM_STATE)
+    for dalis, (_, val) in enumerate(skv.split(mok, y.loc[mok])):
+        p.loc[mok[val], "cv_dalis"] = dalis
+    PADALIJIMO_FAILAS.parent.mkdir(exist_ok=True)
+    p.to_csv(PADALIJIMO_FAILAS)
+    return p
+
+
+def aibes():
+    X, y = ikelti()
+    p = padalijimas(X, y)
+    mok, test = p["aibe"] == "mokymas", p["aibe"] == "testas"
+    return X[mok], X[test], y[mok], y[test], PredefinedSplit(p.loc[mok, "cv_dalis"])
+
+
+def sukurti_pipeline(klasifikatorius, normavimas):
+    return Pipeline([("normavimas", normavimas),
+                     ("klasifikatorius", klasifikatorius)])
+
+
+def tirti(pipeline, tinklelis, pavadinimas, n_jobs=-1):
+    X_mok, _, y_mok, _, cv = aibes()
+    kelias = REZULTATAI / pavadinimas
+    kelias.mkdir(parents=True, exist_ok=True)
+
+    pradiniai = cross_validate(pipeline, X_mok, y_mok, cv=cv, scoring=CV_METRIKOS)
+    lenteles.cv_pradiniai(pradiniai, CV_METRIKOS, kelias / "cv_pradiniai.csv")
+
+    paieska = GridSearchCV(pipeline, tinklelis, scoring=CV_METRIKOS, refit=PAGRINDINE_METRIKA,
+                           cv=cv, n_jobs=n_jobs, return_train_score=True).fit(X_mok, y_mok)
+    lenteles.cv_rezultatai(paieska.cv_results_, CV_METRIKOS, PAGRINDINE_METRIKA,
+                           kelias / "cv_rezultatai.csv")
+
+    suvestine = ivertinti_testa(paieska, pavadinimas)
+    print(f"\n=== {pavadinimas} ===")
+    print(f"CV (pradiniai): macro-F1 = {pradiniai['test_f1_macro'].mean():.4f} ± "
+          f"{pradiniai['test_f1_macro'].std():.4f}")
+    print(f"CV (parinkti):  macro-F1 = {suvestine['CV_macro_F1']}  {paieska.best_params_}")
+    print(f"Testas: macro-F1 = {suvestine['macro_F1']:.4f}, balanced acc = "
+          f"{suvestine['balanced_accuracy']:.4f}, accuracy = {suvestine['accuracy']:.4f}, "
+          f"klaidų = {suvestine['klaidu_sk']}")
+    return paieska, suvestine
+
+
+def ivertinti_testa(paieska, pavadinimas):
+    _, X_test, _, y_test, _ = aibes()
+    modelis, kelias, klases = paieska.best_estimator_, REZULTATAI / pavadinimas, list(paieska.classes_)
+
+    pradzia = time.perf_counter()
+    y_pred = modelis.predict(X_test)
+    prognozes_laikas = time.perf_counter() - pradzia
+    # SVC atvejis
+    ivertis = (modelis.predict_proba(X_test) if hasattr(modelis, "predict_proba")
+               else modelis.decision_function(X_test))
+
+    # ROC/PR
+    kreives = {}
+    for i, k in enumerate(klases):
+        tikra = (y_test == k).to_numpy()
+        fpr, tpr, _ = roc_curve(tikra, ivertis[:, i])
+        precision, recall, _ = precision_recall_curve(tikra, ivertis[:, i])
+        kreives[k] = {"fpr": fpr, "tpr": tpr, "precision": precision, "recall": recall,
+                      "ROC-AUC": auc(fpr, tpr), "PR-AUC": auc(recall, precision), "dalis": tikra.mean()}
+    grafikai.roc_pr_kreives(kreives, kelias / "roc_pr_kreives.png")
+
+    lenteles.klasiu_rodikliai(y_test, y_pred, kreives, kelias / "klasiu_rodikliai.csv")
+
+    km = confusion_matrix(y_test, y_pred, labels=klases)
+    lenteles.klaidu_matrica(km, klases, kelias / "klaidu_matrica.csv")
+    grafikai.klaidu_matrica(km, klases, pavadinimas, kelias / "klaidu_matrica.png")
+
+    lenteles.klaidingi_objektai(X_test, y_test, y_pred, ivertis, klases,
+                                kelias / "klaidingi_objektai.csv")
+
+    i = paieska.best_index_
+    suvestine = {
+        "klasifikatorius": pavadinimas,
+        "parametrai": json.dumps(paieska.best_params_, default=str),
+        "CV_macro_F1": (f"{paieska.cv_results_['mean_test_f1_macro'][i]:.4f} ± "
+                        f"{paieska.cv_results_['std_test_f1_macro'][i]:.4f}"),
+        "accuracy": accuracy_score(y_test, y_pred),
+        "macro_F1": f1_score(y_test, y_pred, average="macro"),
+        "balanced_accuracy": balanced_accuracy_score(y_test, y_pred),
+        "macro_ROC_AUC": np.mean([c["ROC-AUC"] for c in kreives.values()]),
+        "macro_PR_AUC": np.mean([c["PR-AUC"] for c in kreives.values()]),
+        "klaidu_sk": int((y_test != y_pred).sum()),
+        "mokymo_laikas_s": paieska.cv_results_["mean_fit_time"][i],
+        "prognozes_laikas_s": prognozes_laikas,
+    }
+    lenteles.suvestine(suvestine, kelias / "suvestine.csv")
+    return suvestine
+
+
+def grupes_palyginimas():
+    return lenteles.grupes_palyginimas(REZULTATAI)
+
+
+if __name__ == "__main__":
+    # Aprašas
+    X, y = ikelti()
+    dazniai = y.value_counts()
+    print(pd.DataFrame({"objektų": dazniai, "dalis_%": (100 * dazniai / len(y)).round(2)}))
+    print(f"Praleistų reikšmių: {X.isna().sum().sum()}, dublikatų: {X.duplicated().sum()}, "
+          f"imb = M/m = {dazniai.max() / dazniai.min():.2f}")
+    p = padalijimas(X, y)
+    print(pd.crosstab([p["aibe"], p["cv_dalis"]], y))
