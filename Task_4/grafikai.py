@@ -44,7 +44,7 @@ def parametro_itaka(cv_results, parametras, metrika, failas, pasirinktas=None, l
    x = f"param_{parametras}"
    kiti = [c for c in r.columns if c.startswith("param_") and c != x]
    fig, ax = plt.subplots(figsize=(8, 5))
-   for reiksmes, g in r.groupby([r[c].astype(str) for c in kiti]) if kiti else [((), r)]:
+   for reiksmes, g in r.groupby([r[c].map(str) for c in kiti]) if kiti else [((), r)]:
       g = g.sort_values(x)
       vid, sd = g[f"mean_test_{metrika}"], g[f"std_test_{metrika}"]
       pav = ", ".join(f"{c.split('__')[-1]}={v}" for c, v in zip(kiti, reiksmes))  # pyright: ignore[reportArgumentType]
