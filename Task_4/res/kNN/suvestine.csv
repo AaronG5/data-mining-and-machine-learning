@@ -1,2 +1,2 @@
-klasifikatorius,parametrai,CV_macro_F1,accuracy,macro_F1,balanced_accuracy,macro_ROC_AUC,macro_PR_AUC,klaidu_sk,mokymo_laikas_s,prognozes_laikas_s
-kNN,"{""klasifikatorius__n_neighbors"": 1, ""klasifikatorius__p"": 2, ""klasifikatorius__weights"": ""uniform""}",0.9477 ± 0.0170,0.9594,0.9498,0.9436,0.9611,0.9573,8,0.0179,0.0017
+klasifikatorius,parametrai,CV_macro_F1,accuracy,macro_F1,balanced_accuracy,macro_ROC_AUC,macro_PR_AUC,pasalinti_pozymiai,klaidu_sk,mokymo_laikas_s,prognozes_laikas_s
+kNN,"{""klasifikatorius__n_neighbors"": 5, ""klasifikatorius__p"": 1, ""klasifikatorius__weights"": ""distance""}",0.9522 ± 0.0095,0.9645,0.9577,0.9616,0.9861,0.9820,"[""LogOfAreas"", ""Y_Maximum"", ""Log_X_Index"", ""Sum_of_Luminosity"", ""Log_Y_Index"", ""SigmoidOfAreas"", ""Y_Perimeter"", ""X_Perimeter"", ""Outside_X_Index""]",7,0.0096,0.0029

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.metrics import (accuracy_score, auc, balanced_accuracy_score, confusion_matrix,
                              f1_score, precision_recall_curve, roc_curve)
 from sklearn.model_selection import (GridSearchCV, PredefinedSplit, StratifiedKFold,
@@ -53,8 +54,48 @@ def aibes():
     return X[mok], X[test], y[mok], y[test], PredefinedSplit(p.loc[mok, "cv_dalis"])
 
 
+# Kaip 3 užduotyje
+class KoreliuotuSalinimas(TransformerMixin, BaseEstimator):
+    def __init__(self, slenkstis=0.9):
+        self.slenkstis = slenkstis
+
+    def fit(self, X, y=None):
+        rho = X.corr(method="spearman").abs()
+        stulpeliai = list(X.columns)
+        poros = [(rho.loc[a, b], a, b) for i, a in enumerate(stulpeliai)
+                 for b in stulpeliai[i + 1:] if rho.loc[a, b] >= self.slenkstis]
+        self.pasalinti_ = []
+        for _, a, b in sorted(poros, key=lambda t: -t[0]):
+            if a not in self.pasalinti_ and b not in self.pasalinti_:
+                self.pasalinti_.append(b)
+        return self
+
+    def transform(self, X):
+        return X.drop(columns=self.pasalinti_)
+
+
+# Ilgauodegiai požymiai, 10 IQR
+class IsskirciuSalinimas(TransformerMixin, BaseEstimator):
+    def __init__(self, k=10.0, asimetrija=5.0):
+        self.k = k
+        self.asimetrija = asimetrija
+
+    def fit(self, X, y=None):
+        self.pozymiai_ = list(X.columns[X.skew().abs() > self.asimetrija])
+        q1, q3 = X[self.pozymiai_].quantile(0.25), X[self.pozymiai_].quantile(0.75)
+        self.apacia_, self.virsus_ = q1 - self.k * (q3 - q1), q3 + self.k * (q3 - q1)
+        return self
+
+    def transform(self, X):
+        X = X.copy()
+        X[self.pozymiai_] = X[self.pozymiai_].clip(self.apacia_, self.virsus_, axis=1)
+        return X
+
+
 def sukurti_pipeline(klasifikatorius, normavimas):
-    return Pipeline([("normavimas", normavimas),
+    return Pipeline([("koreliuoti", KoreliuotuSalinimas()),
+                     ("isskirtys", IsskirciuSalinimas()),
+                     ("normavimas", normavimas),
                      ("klasifikatorius", klasifikatorius)])
 
 
@@ -75,6 +116,7 @@ def tirti(pipeline, tinklelis, pavadinimas, n_jobs=-1):
     print(f"\n=== {pavadinimas} ===")
     print(f"CV (pradiniai): macro-F1 = {pradiniai['test_f1_macro'].mean():.4f} ± "
           f"{pradiniai['test_f1_macro'].std():.4f}")
+    print(f"Pašalinti požymiai: {paieska.best_estimator_['koreliuoti'].pasalinti_}")
     print(f"CV (parinkti):  macro-F1 = {suvestine['CV_macro_F1']}  {paieska.best_params_}")
     print(f"Testas: macro-F1 = {suvestine['macro_F1']:.4f}, balanced acc = "
           f"{suvestine['balanced_accuracy']:.4f}, accuracy = {suvestine['accuracy']:.4f}, "
@@ -123,6 +165,7 @@ def ivertinti_testa(paieska, pavadinimas):
         "balanced_accuracy": balanced_accuracy_score(y_test, y_pred),
         "macro_ROC_AUC": np.mean([c["ROC-AUC"] for c in kreives.values()]),
         "macro_PR_AUC": np.mean([c["PR-AUC"] for c in kreives.values()]),
+        "pasalinti_pozymiai": json.dumps(modelis["koreliuoti"].pasalinti_),
         "klaidu_sk": int((y_test != y_pred).sum()),
         "mokymo_laikas_s": paieska.cv_results_["mean_fit_time"][i],
         "prognozes_laikas_s": prognozes_laikas,
