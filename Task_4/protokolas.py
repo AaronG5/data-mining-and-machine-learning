@@ -25,6 +25,7 @@ KATALOGAS = Path(__file__).resolve().parent
 FAILAS = KATALOGAS.parent / "Task_3" / "pradiniai_duomenys" / "steel_plates_full.csv"
 PADALIJIMO_FAILAS = KATALOGAS / "duomenys" / "padalijimas.csv"
 MOKYMAS, TESTAVIMAS = "mokymas", "testavimas"
+BENDRA = KATALOGAS / "res_bendra"
 
 
 RANDOM_STATE = 42
@@ -208,14 +209,15 @@ def ivertinti_testa(paieska, pavadinimas):
 
 def grupes_palyginimas():
    """Suvestinė lentelė ir visų metodų ROC bei PR kreivės (po vieną paveikslą)."""
-   lentele = lenteles.grupes_palyginimas(KATALOGAS)
+   BENDRA.mkdir(exist_ok=True)
+   lentele = lenteles.grupes_palyginimas(KATALOGAS, BENDRA / "grupes_palyginimas.csv")
    kreives = {}
    for failas in sorted(KATALOGAS.glob(f"*/res/{TESTAVIMAS}/iverciai.csv")):
       d = pd.read_csv(failas, index_col="ID")
       klases = [c.removeprefix("ivertis_") for c in d.columns if c.startswith("ivertis_")]
       kreives[failas.parents[2].name] = roc_pr(d["tikra"], d[[f"ivertis_{k}" for k in klases]].to_numpy(), klases)
-   grafikai.grupes_roc_kreives(kreives, KATALOGAS / "grupes_roc_kreives.png")
-   grafikai.grupes_pr_kreives(kreives, KATALOGAS / "grupes_pr_kreives.png")
+   grafikai.grupes_roc_kreives(kreives, BENDRA / "grupes_roc_kreives.png")
+   grafikai.grupes_pr_kreives(kreives, BENDRA / "grupes_pr_kreives.png")
    return lentele
 
 
