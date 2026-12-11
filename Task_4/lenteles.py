@@ -28,6 +28,15 @@ def cv_visi_param(cv_results, metrikos, pagrindine, failas):
    )
 
 
+def cv_dalys(cv_results, indeksas, metrika, failas):
+   """Pasirinkto parametrų derinio metrikos reikšmės kiekvienoje CV dalyje."""
+   dalys = [k for k in cv_results if k.startswith("split") and k.endswith(f"_test_{metrika}")]
+   # Be apvalinimo, kad grupės grafike vid. ± SD sutaptų su suvestine.csv
+   pd.DataFrame({"dalis": range(1, len(dalys) + 1), metrika: [cv_results[k][indeksas] for k in dalys]}).to_csv(
+      failas, index=False
+   )
+
+
 def klasiu_rodikliai(y_test, y_pred, kreives, failas):
    ataskaita = pd.DataFrame(classification_report(y_test, y_pred, output_dict=True)).T
    for k, c in kreives.items():

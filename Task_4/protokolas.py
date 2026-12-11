@@ -139,6 +139,7 @@ def tirti(pipeline, tinklelis, pavadinimas, n_jobs=-1):
       pipeline, tinklelis, scoring=CV_METRIKOS, refit=PAGRINDINE_METRIKA, cv=cv, n_jobs=n_jobs, return_train_score=True
    ).fit(X_mok, y_mok)
    lenteles.cv_visi_param(paieska.cv_results_, CV_METRIKOS, PAGRINDINE_METRIKA, kelias / "cv_visi_param.csv")
+   lenteles.cv_dalys(paieska.cv_results_, paieska.best_index_, PAGRINDINE_METRIKA, kelias / "cv_dalys.csv")
 
    suvestine = ivertinti_testa(paieska, pavadinimas)
    print(f"\n=== {pavadinimas} ===")
@@ -221,12 +222,20 @@ def grupes_palyginimas():
       KATALOGAS, BENDRA / "grupes_palyginimas.csv", raktas=lambda f: metodo_eile(f.parents[1].name)
    )
    kreives = {}
-   for failas in sorted(KATALOGAS.glob(f"*/res/{TESTAVIMAS}/iverciai.csv"), key=lambda f: metodo_eile(f.parents[2].name)):
+   for failas in sorted(
+      KATALOGAS.glob(f"*/res/{TESTAVIMAS}/iverciai.csv"), key=lambda f: metodo_eile(f.parents[2].name)
+   ):
       d = pd.read_csv(failas, index_col="ID")
       klases = [c.removeprefix("ivertis_") for c in d.columns if c.startswith("ivertis_")]
       kreives[failas.parents[2].name] = roc_pr(d["tikra"], d[[f"ivertis_{k}" for k in klases]].to_numpy(), klases)
    grafikai.grupes_roc_kreives(kreives, BENDRA / "grupes_roc_kreives.png")
    grafikai.grupes_pr_kreives(kreives, BENDRA / "grupes_pr_kreives.png")
+
+   dalys = {
+      f.parents[2].name: pd.read_csv(f)[PAGRINDINE_METRIKA]
+      for f in sorted(KATALOGAS.glob(f"*/res/{MOKYMAS}/cv_dalys.csv"), key=lambda f: metodo_eile(f.parents[2].name))
+   }
+   grafikai.grupes_boxplot(dalys, PAGRINDINE_METRIKA, BENDRA / "grupes_cv_boxplot.png")
    return lentele
 
 
@@ -244,5 +253,7 @@ if __name__ == "__main__":
    # Vienodi visiems metodams: fiksuotas slenkstis, ta pati mokymo aibė
    X_mok = X[p["aibe"] == "mokymas"]
    koreliuoti = KoreliuotuSalinimas().fit(X_mok)
-   print(f"Pašalinti koreliuoti požymiai (|rho| >= {koreliuoti.slenkstis}, mokymo aibė): "
-         f"{len(koreliuoti.pasalinti_)}: {koreliuoti.pasalinti_}")
+   print(
+      f"Pašalinti koreliuoti požymiai (|rho| >= {koreliuoti.slenkstis}, mokymo aibė): "
+      f"{len(koreliuoti.pasalinti_)}: {koreliuoti.pasalinti_}"
+   )

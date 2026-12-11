@@ -4,6 +4,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 from sklearn.metrics import ConfusionMatrixDisplay
 
@@ -73,6 +74,28 @@ def grupes_pr_kreives(kreives, failas):
       ax.legend(loc="lower left")
       ax.grid(alpha=0.3)
    asys[0][0].set_ylabel("Preciziškumas (precision)")
+   fig.tight_layout()
+   fig.savefig(failas, dpi=150)
+   plt.close(fig)
+
+
+def grupes_boxplot(dalys, metrika, failas):
+   """dalys: {metodas: metrikos reikšmės CV dalyse}. Pirmasis metodas viršuje."""
+   metodai = list(dalys)[::-1]
+   fig, ax = plt.subplots(figsize=(8, 1 + 0.8 * len(metodai)))
+   ax.boxplot([dalys[m] for m in metodai], orientation="horizontal")
+   ax.set_yticks([])
+   # SD kaip GridSearchCV (ddof=0), kad sutaptų su suvestine.csv
+   for y, m in enumerate(metodai, start=1):
+      ax.text(
+         1.02,
+         y,
+         f"{m}: {np.mean(dalys[m]):.4f} ± {np.std(dalys[m]):.4f}",
+         transform=ax.get_yaxis_transform(),
+         va="center",
+      )
+   ax.set(xlabel=f"CV {metrika}", title=f"{metrika} pagal CV dalis")
+   ax.grid(alpha=0.3)
    fig.tight_layout()
    fig.savefig(failas, dpi=150)
    plt.close(fig)

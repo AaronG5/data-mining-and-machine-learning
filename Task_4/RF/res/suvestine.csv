@@ -1,2 +1,2 @@
 klasifikatorius,parametrai,CV_macro_F1,accuracy,macro_F1,balanced_accuracy,macro_ROC_AUC,macro_PR_AUC,klaidu_sk,mokymo_laikas_s,prognozes_laikas_s
-RF,"{""klasifikatorius__max_depth"": null, ""klasifikatorius__max_features"": 0.5, ""klasifikatorius__min_samples_leaf"": 1, ""klasifikatorius__n_estimators"": 50}",0.9611 ± 0.0148,0.9695,0.9630,0.9565,0.9897,0.9832,6,0.0839,0.0030
+RF,"{""klasifikatorius__max_depth"": null, ""klasifikatorius__max_features"": 0.5, ""klasifikatorius__min_samples_leaf"": 1, ""klasifikatorius__n_estimators"": 50}",0.9611 ± 0.0148,0.9695,0.9630,0.9565,0.9897,0.9832,6,0.0850,0.0029
