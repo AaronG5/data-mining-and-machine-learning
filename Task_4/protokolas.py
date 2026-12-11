@@ -26,6 +26,8 @@ FAILAS = KATALOGAS.parent / "Task_3" / "pradiniai_duomenys" / "steel_plates_full
 PADALIJIMO_FAILAS = KATALOGAS / "duomenys" / "padalijimas.csv"
 MOKYMAS, TESTAVIMAS = "mokymas", "testavimas"
 BENDRA = KATALOGAS / "res_bendra"
+# Metodų tvarka grupės lentelėje ir grafikuose; nežinomi metodai rikiuojami gale
+METODU_TVARKA = ["kNN", "SVM", "RF"]
 
 
 RANDOM_STATE = 42
@@ -33,6 +35,11 @@ KLASES = ["Bumps", "K_Scatch", "Z_Scratch"]
 NEREIKALINGI = ["TypeOfSteel_A300", "TypeOfSteel_A400"]
 PAGRINDINE_METRIKA = "f1_macro"
 CV_METRIKOS = ["f1_macro", "balanced_accuracy", "accuracy"]
+
+
+def metodo_eile(pavadinimas):
+   """Metodo vieta grupės palyginime pagal METODU_TVARKA."""
+   return METODU_TVARKA.index(pavadinimas) if pavadinimas in METODU_TVARKA else len(METODU_TVARKA)
 
 
 def rezultatai(pavadinimas):
@@ -210,9 +217,11 @@ def ivertinti_testa(paieska, pavadinimas):
 def grupes_palyginimas():
    """Suvestinė lentelė ir visų metodų ROC bei PR kreivės (po vieną paveikslą)."""
    BENDRA.mkdir(exist_ok=True)
-   lentele = lenteles.grupes_palyginimas(KATALOGAS, BENDRA / "grupes_palyginimas.csv")
+   lentele = lenteles.grupes_palyginimas(
+      KATALOGAS, BENDRA / "grupes_palyginimas.csv", raktas=lambda f: metodo_eile(f.parents[1].name)
+   )
    kreives = {}
-   for failas in sorted(KATALOGAS.glob(f"*/res/{TESTAVIMAS}/iverciai.csv")):
+   for failas in sorted(KATALOGAS.glob(f"*/res/{TESTAVIMAS}/iverciai.csv"), key=lambda f: metodo_eile(f.parents[2].name)):
       d = pd.read_csv(failas, index_col="ID")
       klases = [c.removeprefix("ivertis_") for c in d.columns if c.startswith("ivertis_")]
       kreives[failas.parents[2].name] = roc_pr(d["tikra"], d[[f"ivertis_{k}" for k in klases]].to_numpy(), klases)

@@ -67,8 +67,8 @@ def suvestine(eilute, failas):
    pd.DataFrame([eilute]).to_csv(failas, index=False, float_format="%.4f")
 
 
-def grupes_palyginimas(rezultatai_katalogas, failas):
+def grupes_palyginimas(rezultatai_katalogas, failas, raktas=None):
    katalogas = Path(rezultatai_katalogas)
-   lentele = pd.concat(map(pd.read_csv, sorted(katalogas.glob("*/res/suvestine.csv"))))
+   lentele = pd.concat(map(pd.read_csv, sorted(katalogas.glob("*/res/suvestine.csv"), key=raktas)))
    lentele.to_csv(failas, index=False, float_format="%.4f")
    return lentele
