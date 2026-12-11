@@ -39,6 +39,17 @@ def klaidu_matrica(km, klases, failas):
    pd.DataFrame(km, index=klases, columns=klases).rename_axis("tikra \\ prognozė").to_csv(failas)
 
 
+def iverciai(y_test, y_pred, ivertis, klases, failas):
+   pd.concat(
+      [
+         y_test.rename("tikra"),
+         pd.Series(y_pred, y_test.index, name="prognoze"),
+         pd.DataFrame(ivertis, y_test.index, [f"ivertis_{k}" for k in klases]),
+      ],
+      axis=1,
+   ).to_csv(failas)
+
+
 def klaidingi_objektai(X_test, y_test, y_pred, ivertis, klases, failas):
    lentele = pd.concat(
       [

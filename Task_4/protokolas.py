@@ -144,18 +144,8 @@ def tirti(pipeline, tinklelis, pavadinimas, n_jobs=-1):
    return paieska, suvestine
 
 
-def ivertinti_testa(paieska, pavadinimas):
-   _, X_test, _, y_test, _ = aibes()
-   modelis, kelias, klases = paieska.best_estimator_, rezultatai(pavadinimas) / TESTAVIMAS, list(paieska.classes_)
-   kelias.mkdir(parents=True, exist_ok=True)
-
-   pradzia = time.perf_counter()
-   y_pred = modelis.predict(X_test)
-   prognozes_laikas = time.perf_counter() - pradzia
-   # SVC atvejis
-   ivertis = modelis.predict_proba(X_test) if hasattr(modelis, "predict_proba") else modelis.decision_function(X_test)
-
-   # ROC/PR
+def roc_pr(y_test, ivertis, klases):
+   """ROC ir PR kreivės kiekvienai klasei principu "viena prieš likusias"."""
    kreives = {}
    for i, k in enumerate(klases):
       tikra = (y_test == k).to_numpy()
@@ -170,6 +160,22 @@ def ivertinti_testa(paieska, pavadinimas):
          "PR-AUC": auc(recall, precision),
          "dalis": tikra.mean(),
       }
+   return kreives
+
+
+def ivertinti_testa(paieska, pavadinimas):
+   _, X_test, _, y_test, _ = aibes()
+   modelis, kelias, klases = paieska.best_estimator_, rezultatai(pavadinimas) / TESTAVIMAS, list(paieska.classes_)
+   kelias.mkdir(parents=True, exist_ok=True)
+
+   pradzia = time.perf_counter()
+   y_pred = modelis.predict(X_test)
+   prognozes_laikas = time.perf_counter() - pradzia
+   # SVC atvejis
+   ivertis = modelis.predict_proba(X_test) if hasattr(modelis, "predict_proba") else modelis.decision_function(X_test)
+
+   lenteles.iverciai(y_test, y_pred, ivertis, klases, kelias / "iverciai.csv")
+   kreives = roc_pr(y_test, ivertis, klases)
    grafikai.roc_pr_kreives(kreives, kelias / "roc_pr_kreives.png")
 
    lenteles.klasiu_rodikliai(y_test, y_pred, kreives, kelias / "klasiu_rodikliai.csv")
@@ -201,7 +207,16 @@ def ivertinti_testa(paieska, pavadinimas):
 
 
 def grupes_palyginimas():
-   return lenteles.grupes_palyginimas(KATALOGAS)
+   """Suvestinė lentelė ir visų metodų ROC bei PR kreivės (po vieną paveikslą)."""
+   lentele = lenteles.grupes_palyginimas(KATALOGAS)
+   kreives = {}
+   for failas in sorted(KATALOGAS.glob(f"*/res/{TESTAVIMAS}/iverciai.csv")):
+      d = pd.read_csv(failas, index_col="ID")
+      klases = [c.removeprefix("ivertis_") for c in d.columns if c.startswith("ivertis_")]
+      kreives[failas.parents[2].name] = roc_pr(d["tikra"], d[[f"ivertis_{k}" for k in klases]].to_numpy(), klases)
+   grafikai.grupes_roc_kreives(kreives, KATALOGAS / "grupes_roc_kreives.png")
+   grafikai.grupes_pr_kreives(kreives, KATALOGAS / "grupes_pr_kreives.png")
+   return lentele
 
 
 if __name__ == "__main__":

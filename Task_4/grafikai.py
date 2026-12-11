@@ -28,12 +28,53 @@ def roc_pr_kreives(kreives, failas):
    ax_pr.set(
       xlabel="Jautrumas (recall)",
       ylabel="Preciziškumas (precision)",
-      title="PR kreivės (taškinė linija – klasės dalis)",
+      title="PR kreivės (taškinė linija - klasės dalis)",
    )
    ax_roc.legend(loc="lower right")
    ax_pr.legend(loc="lower left")
    for ax in (ax_roc, ax_pr):
       ax.grid(alpha=0.3)
+   fig.tight_layout()
+   fig.savefig(failas, dpi=150)
+   plt.close(fig)
+
+
+def grupes_roc_kreives(kreives, failas):
+   """kreives: {metodas: {klase: {"fpr", "tpr", "ROC-AUC"}}}. Po vieną poskydį kiekvienai klasei."""
+   metodai = list(kreives)
+   klases = list(kreives[metodai[0]])
+   fig, asys = plt.subplots(1, len(klases), figsize=(5 * len(klases), 5), sharey=True, squeeze=False)
+   for ax, k in zip(asys[0], klases):
+      for i, m in enumerate(metodai):
+         c = kreives[m][k]
+         ax.plot(c["fpr"], c["tpr"], color=f"C{i}", label=f"{m} (AUC = {c['ROC-AUC']:.3f})")
+      ax.plot([0, 1], [0, 1], "k--", lw=0.8)
+      ax.set(title=f"{k} prieš likusias", xlabel="FPR (1 - specifiškumas)")
+      ax.legend(loc="lower right")
+      ax.grid(alpha=0.3)
+   asys[0][0].set_ylabel("TPR (jautrumas)")
+   fig.suptitle("Metodų ROC kreivės testavimo aibėje")
+   fig.tight_layout()
+   fig.savefig(failas, dpi=150)
+   plt.close(fig)
+
+
+def grupes_pr_kreives(kreives, failas):
+   """kreives: {metodas: {klase: {"recall", "precision", "PR-AUC", "dalis"}}}. Po vieną poskydį kiekvienai klasei."""
+   metodai = list(kreives)
+   klases = list(kreives[metodai[0]])
+   fig, asys = plt.subplots(1, len(klases), figsize=(5 * len(klases), 5), sharey=True, squeeze=False)
+   for ax, k in zip(asys[0], klases):
+      for i, m in enumerate(metodai):
+         c = kreives[m][k]
+         ax.plot(c["recall"], c["precision"], color=f"C{i}", label=f"{m} (AUC = {c['PR-AUC']:.3f})")
+      dalis = kreives[metodai[0]][k]["dalis"]
+      ax.axhline(dalis, color="k", ls=":", lw=0.8, label=f"klasės dalis ({dalis:.2f})")
+      ax.set(title=f"{k} prieš likusias", xlabel="Jautrumas (recall)")
+      ax.legend(loc="lower left")
+      ax.grid(alpha=0.3)
+   asys[0][0].set_ylabel("Preciziškumas (precision)")
+   fig.suptitle("Metodų PR kreivės testavimo aibėje")
    fig.tight_layout()
    fig.savefig(failas, dpi=150)
    plt.close(fig)
