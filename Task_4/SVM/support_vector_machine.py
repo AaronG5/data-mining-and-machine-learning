@@ -20,7 +20,11 @@ TINKLELIS = {
 }
 
 if __name__ == "__main__":
-   pipeline = pr.sukurti_pipeline(SVC(kernel="rbf", random_state=pr.RANDOM_STATE), normavimas=RobustScaler())
+   # probability=True: Platt kalibravimas, kad ROC/PR būtų iš tikimybių kaip kNN ir RF
+   pipeline = pr.sukurti_pipeline(
+      SVC(kernel="rbf", probability=True, random_state=pr.RANDOM_STATE),  # pyright: ignore[reportArgumentType]
+      normavimas=RobustScaler(),
+   )
    paieska, _ = pr.tirti(pipeline, TINKLELIS, PAVADINIMAS)
    grafikai.parametro_itaka(
       paieska.cv_results_,
